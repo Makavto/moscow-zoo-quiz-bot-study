@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zoo_quiz_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zoo_quiz
+      POSTGRES_USER: zoo_user
+      POSTGRES_PASSWORD: zoo_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - zoo_quiz_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zoo_user -d zoo_quiz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zoo_quiz_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://zoo_user:zoo_password@postgres:5432/zoo_quiz
+    volumes:
+      - ./logs:/app/logs
+      - ./assets:/app/assets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  zoo_quiz_postgres_data:
